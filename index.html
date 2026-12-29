@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our money</title>
+<meta name="claude:search" content="A household money tracker. A family logs bills, spending, debts, accounts, savings goals and income streams, compares ways to pay off debt, and shapes business or investment ideas out of flexible blocks. Quiet stone-coloured page with grainy paint blots in one bold colour. Also known as a budget planner, bill tracker, net worth dashboard or idea board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="app.css">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e3dfd7">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <pattern id="grain" width="120" height="120" patternUnits="userSpaceOnUse"><image id="grainimg" width="120" height="120"/></pattern>
+</defs></svg>
+
+<div id="app">
+  <header id="top">
+    <button class="mark" data-act="settings" data-key="settings" aria-label="Settings"><span id="markblot"></span><b id="house" dir="auto">Our money</b></button>
+    <nav id="tabs" aria-label="Sections">
+      <span id="stroke" aria-hidden="true"></span>
+      <button data-tab="home">Home</button>
+      <button data-tab="bills">Bills</button>
+      <button data-tab="spend">Spend</button>
+      <button data-tab="debts">Debts</button>
+      <button data-tab="income">Income</button>
+      <button data-tab="ideas">Ideas</button>
+    </nav>
+    <div class="right">
+      <claude-people></claude-people>
+      <claude-share></claude-share>
+    </div>
+  </header>
+  <div id="note" role="status" hidden></div>
+  <main id="view" tabindex="-1"><p class="loading">Opening your numbers…</p></main>
+  <button id="plus" data-act="add" data-key="plus" aria-label="Add something" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</div>
+
+<div id="scrim"></div>
+<div id="shell" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+  <div id="tint" aria-hidden="true"></div>
+  <div id="sheet"></div>
+</div>
+<div id="toast" dir="ltr" role="status" aria-live="polite"></div>
+<div id="tip" role="status" hidden></div>
+
+<script src="core.js"></script>
+<script src="ideas.js"></script>
+<script src="views.js"></script>
+</body>
+</html>
