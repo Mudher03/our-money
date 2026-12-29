@@ -151,18 +151,24 @@ sheetEl.addEventListener('click', e => {
 });
 function addBlock(b) { $('#i-blocks').insertAdjacentHTML('beforeend', blockHTML(b, true)); Sheet.fit(); $(`[data-block="${b.id}"]`).scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' }); }
 
-/* Optional: let Claude suggest blocks for this exact idea. Only what is typed in the idea is sent. */
+/* Optional: ask an AI for blocks that fit this exact idea. Inside Claude it is Claude; on the web it is the small service in worker/. */
+const HELPER = 'https://our-money-blocks.mudher-nour-app.workers.dev';
+async function helper(path, body) {
+  const r = await fetch(HELPER + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) }), j = await r.json().catch(() => ({}));
+  if (!r.ok) throw { code: j.error }; return j;
+}
+const sorry = e => e?.code === 'daily' ? 'The free AI has done all it can today. It is back tomorrow.' : e?.code === 'slow_down' ? 'That was a lot at once. Try again in a minute.' : !navigator.onLine ? 'You are offline. Try again when you are connected.' : 'No answer came back. Try again.';
 let ask = null; window.claude?.use?.('sample').then(s => { ask = s; }).catch(() => { });
-function aiButton() { const h = $('#i-ai'); if (h && ask) h.innerHTML = `<button class="pill quiet" data-i="ai">Ask Claude for blocks that fit</button><p class="soft small" style="margin-top:8px">Sends this idea’s name, kind and block names. No amounts.</p>`; }
+function aiButton() { const h = $('#i-ai'); if (h && (ask || !window.claude)) h.innerHTML = `<button class="pill quiet" data-i="ai">${ask ? 'Ask Claude' : 'Ask AI'} for blocks that fit</button><p class="soft small" style="margin-top:8px">Sends this idea’s name, kind and block names${ask ? '' : ' to a free AI'}. No amounts.</p>`; }
 async function askBlocks(btn) {
   const c = cur; btn.disabled = true; btn.textContent = 'Thinking it through…';
   try {
-    const r = await ask.json(`A family is planning this ${c.kind} idea: ${JSON.stringify(c.name)}. They already have these blocks: ${JSON.stringify(c.blocks.map(b => b.l))}.
+    const r = !ask ? await helper('/', { name: c.name, kind: c.kind, have: c.blocks.map(b => b.l) }) : await ask.json(`A family is planning this ${c.kind} idea: ${JSON.stringify(c.name)}. They already have these blocks: ${JSON.stringify(c.blocks.map(b => b.l))}.
 Suggest 4 to 6 more blocks specific to this idea that help them plan it. Do not give advice on whether to do it, and do not invent figures.
 Return only a JSON array. Each item: {"t": one of "money","num","pct","text","check","pick","date", "label": plain words, at most 6, "as": for money only, one of "start" (one-time cost), "in" (monthly income), "out" (monthly cost), "note", "items": for check or pick only, 2 to 5 short strings}.`);
     const T = ['money', 'num', 'pct', 'text', 'check', 'pick', 'date'], got = (Array.isArray(r) ? r : r?.blocks || []).filter(x => T.includes(x?.t) && x.label).slice(0, 6);
     if (!got.length) throw 0; if (cur !== c) return;
     got.forEach((x, i) => setTimeout(() => { if (cur !== c) return; const b = mkBlock([x.t, String(x.label).slice(0, 60), x.t === 'money' ? (AS[x.as] ? x.as : 'note') : Array.isArray(x.items) ? x.items.map(s => String(s).slice(0, 80)).slice(0, 6) : undefined]); c.blocks.push(b); addBlock(b); if (i === got.length - 1) saveIdea(); }, i * 160));
     aiButton();
-  } catch (e) { if (cur === c) { aiButton(); toast(e?.code === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : e?.code === 'not_granted' ? 'Claude is not available here.' : 'No suggestions came back. Try again.'); } }
+  } catch (e) { if (cur === c) { aiButton(); toast(!ask ? sorry(e) : e?.code === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : e?.code === 'not_granted' ? 'Claude is not available here.' : 'No suggestions came back. Try again.'); } }
 }

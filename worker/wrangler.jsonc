@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "our-money-blocks",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-29",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "ORIGIN": "https://mudher03.github.io" },
+  "ai": { "binding": "AI" },
+  "ratelimits": [{ "name": "PER_PERSON", "namespace_id": "20261229", "simple": { "limit": 10, "period": 60 } }],
+  "durable_objects": { "bindings": [{ "name": "DAY", "class_name": "Day" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Day"] }],
+  // Ideas are never logged. Invocation logs are off so visitor details are not kept either.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false }, "traces": { "enabled": false } }
+}

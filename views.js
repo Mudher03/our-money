@@ -16,7 +16,7 @@ function paint(nav) {
   const s = set(), v = $('#view'), fresh = !started() && S.mode !== 'example';
   document.documentElement.style.setProperty('--bold', PAINTS[s.bold] || PAINTS.Persimmon);
   $('#house').textContent = s.house || 'Our money'; $('#markblot').innerHTML = blot('mark');
-  $('#tabs').hidden = fresh; $('#plus').hidden = fresh || V.tab === 'ideas'; $('.mark').disabled = fresh;
+  $('#tabs').hidden = fresh; $('#plus').hidden = fresh || V.tab === 'ideas'; $('#help').hidden = fresh || !!window.claude; $('.mark').disabled = fresh;
   note(S.mode === 'example' ? '<span>These are example numbers. Try anything, nothing is saved.</span><button class="link" data-act="leave">Start with ours</button>' : S.mode === 'local' && !fresh && S.signedOut ? '<span class="soft">Sign in to Claude to share this between you. For now it is saved in this browser only.</span>' : S.mode === 'local' && !fresh && !window.claude && backupDue() ? '<span>It has been a month since your last backup.</span><button class="link" data-act="save">Save one now</button>' : '');
   const before = nav ? null : new Map($$('[data-flip]', v).map(e => [e.dataset.flip, e.getBoundingClientRect()])), y = scrollY, focus = !nav && v.contains(document.activeElement) && (document.activeElement.dataset.key || document.activeElement.dataset.ref);
   v.innerHTML = fresh ? welcome() : { home, bills, spend, debts, income, ideas: ideasView }[V.tab]();
@@ -442,7 +442,7 @@ hot?.ready ? hot.ready(start) : start(hot?.data || {});
 document.fonts?.ready.then(() => { stroke(); });
 
 /* On phones the + steps aside while reading down, and springs back on the way up */
-let lastY = 0; addEventListener('scroll', () => { const y = scrollY, d = y - lastY; if (Math.abs(d) < 8) return; lastY = y; $('#plus').classList.toggle('away', d > 0 && y > 120 && y < document.documentElement.scrollHeight - innerHeight - 40); }, { passive: true });
+let lastY = 0; addEventListener('scroll', () => { const y = scrollY, d = y - lastY; if (Math.abs(d) < 8) return; lastY = y; const away = d > 0 && y > 120 && y < document.documentElement.scrollHeight - innerHeight - 40; $('#plus').classList.toggle('away', away); $('#help').classList.toggle('away', away); }, { passive: true });
 /* First use of a date picker is slow to draw, so draw one early, out of sight */
 setTimeout(() => { const w = document.createElement('div'); w.className = 'warm'; w.inert = true; w.innerHTML = '<div class="field"><input type="date"><select><option>x</option></select></div>'; document.body.append(w); setTimeout(() => w.remove(), 1500); }, 1200);
 
