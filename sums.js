@@ -14,7 +14,9 @@ export function sum(text) {
   const unary = () => T[i] === '-' ? (i++, -unary()) : T[i] === '+' ? (i++, unary()) : power();
   const power = () => { const b = post(); if (T[i] === '^') { i++; return b ** unary(); } return b; };
   const mul = () => { let v = unary(); while (T[i] === '*' || T[i] === '/') v = T[i++] === '*' ? v * unary() : v / unary(); return v; };
-  const add = () => { let v = mul(); while (T[i] === '+' || T[i] === '-') v = T[i++] === '+' ? v + mul() : v - mul(); return v; };
+  // "200 - 18%" takes off 18 percent of the 200, the way a phone calculator does.
+  const lone = () => /^[\d.]/.test(T[i] ?? '') && T[i + 1] === '%' && !/^[*/^%]$/.test(T[i + 2] ?? '');
+  const add = () => { let pct = lone(), v = mul(); while (T[i] === '+' || T[i] === '-') { const up = T[i++] === '+' ? 1 : -1, p = lone(), w = mul(); v += up * (p && !pct ? v * w : w); if (!p) pct = false; } return v; };
   try { const v = add(); return i === T.length && Number.isFinite(v) ? v : null; } catch { return null; }
 }
 export const say = v => (Math.abs(v - Math.round(v)) < 1e-9 ? Math.round(v) : v).toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) < 1 && v ? 4 : 2 });
