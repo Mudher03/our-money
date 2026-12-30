@@ -6,7 +6,7 @@ let talk = [], busy = false;
 
 const row = (m, i, all) => m.me ? `<p class="said" dir="auto">${esc(m.text)}</p>`
   : `<div class="told${m.sum ? ' sum' : ''}${i === all.length - 1 && m.fresh ? ' fresh' : ''}"><span class="dot">${blot('told' + i)}</span><p dir="auto">${esc(m.text)}</p></div>`;
-const body = () => talk.map(row).join('') + (busy ? '<div class="told wait"><span class="dot"></span><p><i></i><i></i><i></i><span class="vh">Thinking</span></p></div>' : '');
+const body = () => talk.map(row).join('') + (busy ? '<div class="told thinking"><span class="dot"></span><p><i></i><i></i><i></i><span class="vh">Thinking</span></p></div>' : '');
 const html = () => `<div class="grab"><h2 id="sheet-title">Quick question</h2><button class="icon" type="button" data-act="close" aria-label="Close">${cross}</button></div>
   <div id="talk" role="log" aria-live="polite">${body()}</div>
   <div class="chips" id="try"${talk.length ? ' hidden' : ''}>${TRY.map((t, i) => `<button type="button" class="chip pop" style="--i:${i}" data-try="${esc(t)}">${esc(t)}</button>`).join('')}</div>

@@ -39,6 +39,7 @@ const GROUPS = { need: 'Needs', want: 'Wants', save: 'Savings and debt' };
 const HOME = { next: 'Coming up', trend: 'In and out', where: 'Where it went', accounts: 'Accounts', goals: 'Goals', review: 'Weekly review' };
 const DEF = {
   house: 'Our money', cur: 'USD', bold: 'Persimmon',
+  aim: { need: 50, want: 30, save: 20 }, waitDays: 30,
   cats: [['home', 'Home', 'need'], ['groc', 'Groceries', 'need'], ['util', 'Utilities', 'need'], ['tran', 'Transport', 'need'], ['heal', 'Health', 'need'], ['insu', 'Insurance', 'need'], ['fam', 'Family and giving', 'need'], ['eat', 'Eating out', 'want'], ['shop', 'Shopping', 'want'], ['subs', 'Subscriptions', 'want'], ['fun', 'Fun', 'want'], ['fees', 'Fees', 'want'], ['debt', 'Debt payments', 'save'], ['save', 'Savings', 'save'], ['other', 'Other', 'want']].map(([id, n, g]) => ({ id, n, g, b: 0 })),
   home: Object.keys(HOME).map(k => ({ k, on: true })),
   review: ['Log or paste this week’s spending (4 min)', 'Tick off the bills you paid (2 min)', 'Look at what is due next (2 min)', 'Update account balances (3 min)', 'Check “Worth a look” in Spend (2 min)', 'Move something towards a goal (2 min)'],

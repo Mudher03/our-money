@@ -135,17 +135,30 @@ function dayLine(L) {
 /* ---------- Spend ---------- */
 function spend() {
   const s = set(), M = month(V.m), T = inMonth(V.m), W = list('waits').sort((a, b) => a.at - b.at), kept = sum(W.filter(w => w.off), w => w.price), lk = leaks().all;
-  const g = { need: 0, want: 0, save: 0 }; Object.entries(M.by).forEach(([c, v]) => g[cat(c).g] += v); const aim = { need: 50, want: 30, save: 20 };
+  const g = { need: 0, want: 0, save: 0 }; Object.entries(M.by).forEach(([c, v]) => g[cat(c).g] += v); const aim = set().aim, wd = set().waitDays;
   const cs = s.cats.filter(c => c.b > 0 || M.by[c.id]).sort((a, b) => (M.by[b.id] || 0) - (M.by[a.id] || 0));
   return `${monthBar()}<h1 style="margin-top:8px">${M.spent ? `${money(M.spent, { round: 1 })} went out in ${fd(V.m + '-01', { month: 'long' })}` : 'Nothing spent yet in ' + fd(V.m + '-01', { month: 'long' })}</h1>
   <div class="chips" style="margin-top:22px"><button class="pill" data-act="add" data-kind="tx" data-key="add-tx">Add spending</button><button class="pill quiet" data-act="import" data-key="import">Paste from the bank</button></div>
   <section class="two"><div><h2>Budgets</h2><div style="margin-top:8px">${cs.map(c => { const v = M.by[c.id] || 0, over = c.b && v > c.b; return `<button class="barrow press" data-act="cat" data-id="${c.id}" data-key="cat-${c.id}"><span class="l"><b dir="auto">${esc(c.n)}</b><span class="num">${money(v, { round: 1 })}${c.b ? ` <span class="soft">of ${money(c.b)}</span>` : ''}</span></span>${bar('c' + c.id, c.b ? v / c.b * 100 : M.spent ? v / M.spent * 100 : 0, over ? 'over' : c.b ? 'paint' : '')}${over ? `<span class="bad small" style="display:block;margin-top:5px">${money(v - c.b)} over</span>` : ''}</button>`; }).join('') || '<p class="soft">Categories appear here once something is logged.</p>'}</div><button class="link" data-act="settings" data-key="set2">Edit categories and budgets</button></div>
-  <div><h2>Needs, wants, savings</h2><p class="soft" style="margin-top:4px">The mark shows the 50/30/20 split of ${M.income ? money(M.income, { round: 1 }) : 'your income'}.</p>${Object.keys(g).map(k => { const p = M.income ? g[k] / M.income * 100 : 0; return `<div class="barrow"><span class="l"><b>${GROUPS[k]}</b><span class="num">${M.income ? Math.round(p) + '%' : money(g[k])} <span class="soft">aim ${aim[k]}%</span></span></span><span class="bar mark-at" style="--m:${aim[k]}%"><i data-w="${clamp(p, 0, 100).toFixed(1)}" data-k="g-${k}"></i></span></div>`; }).join('')}</div></section>
+  <div><h2>Needs, wants, savings</h2><p class="soft" style="margin-top:4px">Slide a mark to set your split${M.income ? ` of ${money(M.income, { round: 1 })}` : ''}. The others make room.</p>${Object.keys(g).map(k => { const p = M.income ? g[k] / M.income * 100 : 0; return `<div class="barrow aim"><span class="l"><b>${GROUPS[k]}</b><span class="num">${M.income ? Math.round(p) + '%' : money(g[k])} <span class="soft" data-aimt="${k}">${aimText(k, aim[k], M.income)}</span></span></span><span class="slide"><span class="bar"><i data-w="${clamp(p, 0, 100).toFixed(1)}" data-k="g-${k}"></i></span><input type="range" min="0" max="100" step="1" value="${aim[k]}" data-aim="${k}" data-key="aim-${k}" aria-label="Aim for ${GROUPS[k].toLowerCase()}, percent of income"></span></div>`; }).join('')}<button class="link" id="aimreset" data-act="aimreset" ${isDefaultAim(aim) ? 'hidden' : ''}>Back to 50/30/20</button></div></section>
   <section><h2>${lk.length ? `Worth a look: up to ${money(sum(lk, l => l.save), { round: 1 })} a month` : 'Worth a look'}</h2>${lk.length ? `<ul class="rows" style="margin-top:8px">${lk.slice(0, 8).map(l => `<li class="with" data-flip="${esc(l.k)}"><span class="row"><span class="t"><b dir="auto">${esc(l.n)}</b><small dir="auto">${esc(l.why)}${/[?.]$/.test(l.why) ? '' : '.'} ${esc(l.how)}</small></span><span class="num" style="text-align:end">${money(l.save, { round: 1 })}<small class="soft" style="display:block;font-weight:400">${money(l.save * 12, { round: 1 })} a year</small></span></span><button class="icon" data-act="ignore" data-v="${esc(l.k)}" aria-label="Keep ${esc(l.n)}, stop showing it">${cross}</button></li>`).join('')}</ul>` : '<p class="lede">Fees, subscriptions, small repeat buys and blown budgets get listed here, biggest saving first.</p>'}</section>
-  <section><div class="head"><h2>Wait 30 days</h2>${addBtn('waits', 'Add something you want')}</div>${W.some(w => !w.off) ? W.filter(w => !w.off).map(waitRow).join('') : '<p class="soft">Want something that isn’t a need? Put it here first. If you still want it in 30 days, buy it.</p>'}${kept ? `<p style="margin-top:12px;font-weight:500">${money(kept)} kept so far by letting things go.</p>` : ''}</section>
+  <section><div class="head"><h2 id="waith">${waitTitle(wd)}</h2>${addBtn('waits', 'Add something you want')}</div><p class="soft" id="waitp">${waitText(wd)}</p><input class="waitd" type="range" id="waitd" data-key="waitd" min="1" max="90" value="${clamp(wd, 1, 90)}" style="--p:${(clamp(wd, 1, 90) - 1) / 89 * 100}%" aria-label="Days to wait"><div id="waitl">${W.filter(w => !w.off).map(w => waitRow(w)).join('')}</div>${kept ? `<p style="margin-top:12px;font-weight:500">${money(kept)} kept so far by letting things go.</p>` : ''}</section>
   <section><div class="head"><h2>Everything in ${fd(V.m + '-01', { month: 'long' })}</h2><label style="flex:0 1 260px"><span class="vh">Search</span><input id="q" type="search" placeholder="Search" dir="auto" value="${esc(V.q)}"></label></div><div id="txl">${txRows(T)}</div></section>`;
 }
-const waitRow = w => { const d = clamp(gap(w.at0, today()), 0, 30), C = 2 * Math.PI * 19; return `<div class="wait" data-flip="${w.id}"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--pale)" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--bold)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C * d / 30} ${C}" transform="rotate(-90 23 23)"/></svg><button class="row press" data-act="edit" data-kind="waits" data-id="${w.id}" data-key="${w.id}"><span class="t"><b dir="auto">${esc(w.name)}</b><small>${money(w.price)}, ${d >= 30 ? 'the wait is over' : `${30 - d} day${d === 29 ? '' : 's'} to go`}</small></span></button><button class="chip" data-act="letgo" data-id="${w.id}">Let it go</button></div>`; };
+const waitTitle = n => `Wait ${n} day${n === 1 ? '' : 's'}`, waitText = n => `Want something that isn’t a need? Put it here first. If you still want it in ${n === 1 ? 'a day' : n + ' days'}, buy it.`;
+const waitRow = (w, all = set().waitDays) => { const n = w.days || all, d = clamp(gap(w.at0, today()), 0, n), C = 2 * Math.PI * 19; return `<div class="wait" data-flip="${w.id}"><svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="19" fill="none" stroke="var(--pale)" stroke-width="5"/><circle cx="23" cy="23" r="19" fill="none" stroke="var(--bold)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C * d / n} ${C}" transform="rotate(-90 23 23)"/></svg><button class="row press" data-act="edit" data-kind="waits" data-id="${w.id}" data-key="${w.id}"><span class="t"><b dir="auto">${esc(w.name)}</b><small>${money(w.price)}, ${d >= n ? 'the wait is over' : `${n - d} day${n - d === 1 ? '' : 's'} to go`}</small></span></button><button class="chip" data-act="letgo" data-id="${w.id}">Let it go</button></div>`; };
+/* Needs, wants and savings always add up to 100: slide one and the other two share what is left, in the proportions they had */
+const aimText = (k, v, inc) => `aim ${v}%${inc ? ', ' + money(inc * v / 100, { round: 1 }) : ''}`, isDefaultAim = a => Object.keys(a).every(k => a[k] === DEF.aim[k]);
+function moveAim(k, v) {
+  if (V.grab?.k !== k) V.grab = { k, was: { ...(V.aim || set().aim) } };
+  const [a, b] = Object.keys(GROUPS).filter(x => x !== k), w = V.grab.was, all = w[a] + w[b], first = Math.round((100 - v) * (all ? w[a] / all : .5));
+  V.aim = { [k]: v, [a]: first, [b]: 100 - v - first };
+  const inc = month(V.m).income; Object.entries(V.aim).forEach(([x, n]) => { $(`[data-aim=${x}]`).value = n; $(`[data-aimt=${x}]`).textContent = aimText(x, n, inc); }); $('#aimreset').hidden = isDefaultAim(V.aim);
+}
+function moveWait(t) {
+  const n = +t.value; t.style.setProperty('--p', (n - 1) / 89 * 100 + '%'); $('#waith').textContent = waitTitle(n); $('#waitp').textContent = waitText(n);
+  $('#waitl').innerHTML = list('waits').filter(w => !w.off).sort((a, b) => a.at - b.at).map(w => waitRow(w, n)).join('');
+}
 function txRows(T) {
   const q = V.q.trim().toLowerCase(), L = T.filter(t => !q || (t.n + ' ' + cat(t.c).n + ' ' + t.a).toLowerCase().includes(q)).sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0);
   return L.length ? `<ul class="rows">${L.slice(0, V.more).map(t => `<li data-flip="${t.id}"><button class="row press" data-act="edit" data-kind="tx" data-id="${t.id}" data-key="${t.id}"><span class="t"><b dir="auto">${esc(t.n)}</b><small>${when(t.d)}${t.io === 'in' ? '' : ', ' + esc(cat(t.c).n)}</small></span><span class="num ${t.io === 'in' ? 'good' : ''}">${t.io === 'in' ? '+' : ''}${money(t.a)}</span></button></li>`).join('')}</ul>${L.length > V.more ? '<button class="link" data-act="more">Show more</button>' : ''}` : `<p class="soft">${q ? 'No matches.' : 'Add one thing at a time, or paste a whole month from the bank.'}</p>`;
@@ -229,14 +242,14 @@ const F = {
   accounts: { t: 'Account', name: 'Family checking…', amt: 'bal', f: () => [['bal', 'Balance', 'money'], ['kind', 'Kind', 'sel', OWN]] },
   goals: { t: 'Goal', name: 'Emergency fund, a trip, a car…', amt: 'target', f: () => [['target', 'How much', 'money'], ['saved', 'Saved already', 'money'], ['monthly', 'Each month', 'money'], ['by', 'Wanted by (optional)', 'date', '']] },
   streams: { t: 'Income', name: 'Salary, shop, rental…', amt: 'amount', f: () => [['type', 'Type', 'sel', Object.fromEntries(Object.keys(TYPES).map(k => [k, k]))], ['amount', 'A month', 'money'], ['status', 'Status', 'chips', { now: 'Coming in now', next: 'Want to build' }], ['hard', 'Difficulty to start', 'score'], ['spread', 'Spreads our risk', 'score'], ['hours', 'Hours a week', 'num', '', 'next'], ['cost', 'Cost to start', 'money', '', 'next'], ['start', 'Start in', 'sel', Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i, mname(addM(mk(today()), i), true)])), 'next']] },
-  waits: { t: 'Want', name: 'What do you want?', amt: 'price', f: () => [['price', 'Price', 'money']] },
+  waits: { t: 'Want', name: 'What do you want?', amt: 'price', f: () => [['price', 'Price', 'money'], ['days', 'Days to wait', 'num', set().waitDays]] },
 };
 const ADD = ['tx', 'bills', 'streams', 'debts', 'accounts', 'goals', 'waits'], HOMEOF = { home: 'tx', bills: 'bills', spend: 'tx', debts: 'debts', income: 'streams' };
 let form = null;
 function formHTML(kind, d, isNew, pick) {
   const c = F[kind], nk = c.nk || 'name', fields = c.f().map(([k, l, t, o, only]) => {
     const id = 'f-' + k, v = d[k]; let h;
-    if (t === 'money' || t === 'num') h = `<input id="${id}" inputmode="decimal" autocomplete="off" placeholder="${t === 'money' ? esc(money(0)) : '0'}" value="${v ? esc(v) : ''}">`;
+    if (t === 'money' || t === 'num') h = `<input id="${id}" inputmode="decimal" autocomplete="off" placeholder="${t === 'money' ? esc(money(0)) : o || '0'}" value="${v ? esc(v) : ''}">`;
     if (t === 'date') h = `<input id="${id}" type="date" value="${esc(v ?? o)}">`;
     if (t === 'sel') h = `<select id="${id}">${Object.entries(o).map(([a, b]) => `<option value="${esc(a)}" ${String(v) === a ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
     if (t === 'cat') h = `<select id="${id}">${set().cats.map(x => `<option value="${x.id}" ${(v ?? o) === x.id ? 'selected' : ''}>${esc(x.n)}</option>`).join('')}</select>`;
@@ -260,7 +273,7 @@ function saveForm() {
   const { kind, d, isNew } = form, c = F[kind], o = readForm(), nk = c.nk || 'name', bad = !o[nk] ? ['Give it a name.', nk] : !(o[c.amt] > 0) && !(kind === 'accounts' || (kind === 'debts' && !isNew) || (kind === 'streams' && o.status === 'next')) ? ['Put in an amount.', c.amt] : c.f().some(f => f[2] === 'date' && f[0] !== 'by' && !o[f[0]]) ? ['Pick a date.', c.f().find(f => f[2] === 'date')[0]] : null;
   if (bad) { $('#err').textContent = bad[0]; const e = $('#f-' + bad[1]); e.focus(); if (!calm()) e.animate([0, -7, 6, -4, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 340 }); return; }
   const id = d.id || uid(), doc = { ...strip(d), ...o }; let ops;
-  if (kind === 'bills') doc.auto = !!o.auto; if (kind === 'accounts') doc.upd = today(); if (kind === 'debts') doc.orig = Math.max(d.orig || 0, o.bal); if (kind === 'streams') doc.start = +o.start; if (kind === 'waits') doc.at0 ||= today(); if (isNew) doc.at = Date.now();
+  if (kind === 'bills') doc.auto = !!o.auto; if (kind === 'accounts') doc.upd = today(); if (kind === 'debts') doc.orig = Math.max(d.orig || 0, o.bal); if (kind === 'streams') doc.start = +o.start; if (kind === 'waits') { doc.at0 ||= today(); doc.days = Math.min(Math.round(o.days), 999); } if (isNew) doc.at = Date.now();
   if (kind === 'tx') { const row = { id, d: o.d, n: o.n, a: o.a, io: o.io, c: o.io === 'in' ? 'in' : o.c, ...(d.ref ? { ref: d.ref } : {}), ...(d.dd ? { dd: d.dd } : {}) }; ops = [isNew ? txOp(row) : txEdit(d.doc, id, row)]; }
   else ops = [{ col: kind, id, doc }];
   const back = apply(ops); paint(); if (isNew && $(`[data-key="${id}"]`)) Sheet.key = id; Sheet.close(); toast(isNew ? `${o[nk]} added` : 'Saved', () => apply(back)); form = null;
@@ -392,6 +405,7 @@ const ACT = {
   cat: t => Sheet.open(t, catSheet(t.dataset.id), { kind: 'cat' }), ignore: t => saveSet({ ignored: [...set().ignored, t.dataset.v] }, 'Kept. It won’t be listed again'),
   letgo: t => { const id = t.dataset.id, w = S.c.waits[id]; act([{ col: 'waits', id, doc: { ...w, off: true } }], `${money(w.price)} kept`); }, bought: () => { const { d } = form; const back = apply([{ col: 'waits', id: d.id, doc: null }, txOp({ id: uid(), d: today(), n: d.name, a: d.price, io: 'out', c: 'shop' })]); paint(); Sheet.close(); toast('Moved to spending', () => apply(back)); },
   way: t => { V.strat = t.dataset.v; drawDebt(); clearTimeout(V.t); V.t = setTimeout(() => saveSet({ strat: V.strat, extra: V.extra }), 600); },
+  aimreset: () => { V.aim = null; saveSet({ aim: { ...DEF.aim } }); },
   room: t => { const s = set(); Sheet.open(t, `<form id="roomform">${head('Room to build')}<div class="pair"><label class="field"><span>Free hours a week</span><input id="r-h" inputmode="decimal" value="${s.hours || ''}"></label><label class="field"><span>Money you could use</span><input id="r-c" inputmode="decimal" value="${s.capital || ''}"></label></div><div class="foot"><span></span><button class="pill">Save</button></div></form>`, { kind: 'room' }); },
   ikind: t => { I.kind = t.dataset.v; $$('[data-act=ikind]').forEach(c => c.setAttribute('aria-pressed', c === t)); reIdeas(); }, idea: t => { openIdea(t.dataset.id, t); aiButton(); Sheet.fit(); },
   import: t => { imp = { rows: [], text: '' }; Sheet.open(t, importHTML(), { kind: 'import', wide: true }); }, impon: t => { imp.rows[t.dataset.n].on ^= 1; const y = $('.imp').scrollTop; drawImport(); $('.imp').scrollTop = y; }, impdmy: () => { imp.force = !imp.dmy; reparse(); }, impflip: () => { imp.flip = !imp.flip; reparse(); },
@@ -417,6 +431,8 @@ document.addEventListener('submit', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'extra') { V.extra = +t.value; drawDebt(); clearTimeout(V.t); V.t = setTimeout(() => saveSet({ extra: V.extra, strat: V.strat }), 700); }
+  if (t.dataset.aim) moveAim(t.dataset.aim, +t.value);
+  if (t.id === 'waitd') moveWait(t);
   if (t.id === 'q') { V.q = t.value; $('#txl').innerHTML = txRows(inMonth(V.m)); }
   if (t.id === 'ask-in') { const a = fitsHTML(); I.draft = t.value; $('.go').disabled = !t.value.trim(); const b = fitsHTML(); if (a !== b) $('#fits').innerHTML = b; }
   if (t.id === 'imp-t') { imp.text = t.value; imp.force = undefined; clearTimeout(V.p); V.p = setTimeout(reparse, 250); }
@@ -424,6 +440,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.aim && V.aim) { const aim = V.aim; V.aim = V.grab = null; saveSet({ aim }); }
+  if (t.id === 'waitd') saveSet({ waitDays: +t.value });
   if (t.dataset.imp) imp.rows[t.dataset.imp].c = t.value;
   if (t.id === 'imp-f' && t.files[0]) t.files[0].text().then(x => { imp.text = x; $('#imp-t').value = x.slice(0, 4000); reparse(); });
   if (t.id === 's-file' && t.files[0]) t.files[0].text().then(x => { $('#s-rest').value = x; });
