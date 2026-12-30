@@ -39,7 +39,7 @@ const GROUPS = { need: 'Needs', want: 'Wants', save: 'Savings and debt' };
 const HOME = { next: 'Coming up', trend: 'In and out', where: 'Where it went', accounts: 'Accounts', goals: 'Goals', review: 'Weekly review' };
 const DEF = {
   house: 'Our money', cur: 'USD', bold: 'Persimmon',
-  aim: { need: 50, want: 30, save: 20 }, waitDays: 30,
+  aim: { need: 50, want: 30, save: 20 }, waitDays: 30, show: null, fx: {},
   cats: [['home', 'Home', 'need'], ['groc', 'Groceries', 'need'], ['util', 'Utilities', 'need'], ['tran', 'Transport', 'need'], ['heal', 'Health', 'need'], ['insu', 'Insurance', 'need'], ['fam', 'Family and giving', 'need'], ['eat', 'Eating out', 'want'], ['shop', 'Shopping', 'want'], ['subs', 'Subscriptions', 'want'], ['fun', 'Fun', 'want'], ['fees', 'Fees', 'want'], ['debt', 'Debt payments', 'save'], ['save', 'Savings', 'save'], ['other', 'Other', 'want']].map(([id, n, g]) => ({ id, n, g, b: 0 })),
   home: Object.keys(HOME).map(k => ({ k, on: true })),
   review: ['Log or paste this week’s spending (4 min)', 'Tick off the bills you paid (2 min)', 'Look at what is due next (2 min)', 'Update account balances (3 min)', 'Check “Worth a look” in Spend (2 min)', 'Move something towards a goal (2 min)'],
@@ -112,10 +112,29 @@ function leaveExample() { S.c = Object.fromEntries(COLS.map(k => [k, {}])); if (
 
 /* ---------- Money ---------- */
 function money(n, o = {}) {
-  n = +n || 0; const cur = set().cur, big = Math.abs(n) >= 1000 || Number.isInteger(+n.toFixed(2)) || o.round;
+  n = +n || 0; const cur = o.cur || set().cur, big = Math.abs(n) >= 1000 || Number.isInteger(+n.toFixed(2)) || o.round;
   const f = new Intl.NumberFormat('en', { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol', minimumFractionDigits: big ? 0 : 2, maximumFractionDigits: big ? 0 : 2, notation: o.short && Math.abs(n) >= 10000 ? 'compact' : 'standard' });
   return (o.sign && n > 0 ? '+' : '') + f.format(n).replace('-', '−');
 }
+/* Currencies. Every rate is "units for one US dollar": today's from the web, or the one typed in, which wins. */
+const FX = { USD: 1, AED: 3.6725, AUD: 1.53, CAD: 1.39, EGP: 47.6, EUR: .938888, GBP: .783694, INR: 88, IQD: 1513.2, JOD: .709, KWD: .307, QAR: 3.64, SAR: 3.75, TRY: 42 }, FXK = 'our-money-rates';
+let fxDay = null; try { const j = JSON.parse(localStorage.getItem(FXK)); if (j?.r) { Object.assign(FX, j.r); fxDay = j.d; } } catch { }
+const perUSD = k => k === 'USD' ? 1 : +set().fx[k] || FX[k] || 1;
+const conv = (n, from, to = set().cur) => from === to ? +n || 0 : (+n || 0) / perUSD(from) * perUSD(to);
+const curName = k => { try { return new Intl.DisplayNames('en', { type: 'currency' }).of(k); } catch { return k; } };
+let fxAsked = false;
+async function freshRates() {
+  if (fxAsked || fxDay === today()) return; fxAsked = true;
+  try {
+    const j = await (await fetch('https://open.er-api.com/v6/latest/USD', { signal: AbortSignal.timeout(9000), credentials: 'omit', referrerPolicy: 'no-referrer' })).json(); if (j.result !== 'success') return;
+    const r = Object.fromEntries(CURS.filter(k => j.rates[k] > 0).map(k => [k, j.rates[k]])); Object.assign(FX, r); fxDay = today();
+    try { localStorage.setItem(FXK, JSON.stringify({ d: fxDay, r })); } catch { } render();
+  } catch { }
+}
+/* Debts keep the currency they were written in (own). bal, min and orig here are in the main currency, so they can be added up. */
+const debtCur = d => d.cur || set().cur;
+const inMain = d => { const k = debtCur(d), to = n => k === set().cur ? +n || 0 : +conv(n, k).toFixed(2); return { ...d, cur: k, rate: +d.rate || 0, own: { bal: +d.bal || 0, min: +d.min || 0 }, bal: to(d.bal), min: to(d.min), orig: to(d.orig) }; };
+const owed = () => list('debts').map(inMain);
 const EVERY = { month: 'Every month', week: 'Every week', two: 'Every two weeks', quarter: 'Every 3 months', year: 'Every year', once: 'Just once' };
 const PERMONTH = { month: 1, week: 52 / 12, two: 26 / 12, quarter: 1 / 3, year: 1 / 12, once: 0 };
 const cat = id => set().cats.find(c => c.id === id) || { id, n: 'Other', g: 'want', b: 0 };
@@ -137,7 +156,7 @@ function dates(b, m) {
 /* Bills plus debt minimums, each with its payment if there is one */
 function dues(m) {
   const paid = Object.fromEntries(txs().filter(t => t.ref).map(t => [t.ref, t]));
-  const src = [...list('bills'), ...list('debts').filter(d => d.start).map(d => ({ ...d, amount: d.min, every: 'month', cat: 'debt', debt: true }))];
+  const src = [...list('bills'), ...owed().filter(d => d.start).map(d => ({ ...d, amount: d.min, every: 'month', cat: 'debt', debt: true }))];
   return src.flatMap(b => dates(b, m).map(d => { const ref = b.id + '@' + d; return { b, d, ref, pay: paid[ref], amount: paid[ref] ? paid[ref].a : b.debt ? Math.min(b.amount, b.bal) : b.amount }; }))
     .filter(o => o.pay || !(o.b.debt && o.b.bal <= 0)).sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0);
 }
@@ -149,25 +168,34 @@ function month(m) {
   const by = {}; out.forEach(x => by[x.c] = (by[x.c] || 0) + x.a);
   return { income, got, spent, due, by, saved: by.save || 0, left: income - spent - due };
 }
+/* A debt payment lowers the balance by whatever is left after this month's interest. dd is that part, in the debt's own currency. */
+const debtOp = (id, by) => { const d = S.c.debts[id]; return { col: 'debts', id, doc: { ...d, bal: +Math.max(0, d.bal + by).toFixed(2) } }; };
+function payOps(row) {
+  const id = row.ref?.split('@')[0], d = S.c.debts[id]; if (!d) return [];
+  row.dd = +Math.min(d.bal, Math.max(0, conv(row.a, set().cur, debtCur(d)) - d.bal * (+d.rate || 0) / 1200)).toFixed(2);
+  return [debtOp(id, -row.dd)];
+}
+const unpayOps = row => row?.dd && S.c.debts[row.ref?.split('@')[0]] ? [debtOp(row.ref.split('@')[0], row.dd)] : [];
 function togglePaid(ref) {
   const [id, d] = ref.split('@'), hit = txs().find(t => t.ref === ref), debt = S.c.debts[id], b = S.c.bills[id] || debt;
-  if (hit) {
-    const ops = [txEdit(hit.doc, hit.id, null)];
-    if (debt && hit.dd) ops.push({ col: 'debts', id, doc: { ...debt, bal: +(debt.bal + hit.dd).toFixed(2) } });
-    return act(ops, `${b?.name || 'Bill'} marked unpaid`);
-  }
+  if (hit) return act([txEdit(hit.doc, hit.id, null), ...unpayOps(hit)], `${b?.name || 'Bill'} marked unpaid`);
   if (!b) return;
-  const day = d > today() ? today() : d, row = { id: uid(), d: day, n: b.name, a: +(debt ? Math.min(debt.min, debt.bal) : b.amount), io: 'out', c: debt ? 'debt' : b.cat, ref };
-  if (debt) {
-    row.dd = +Math.max(0, row.a - debt.bal * debt.rate / 1200).toFixed(2);
-    return act([txOp(row), { col: 'debts', id, doc: { ...debt, bal: +Math.max(0, debt.bal - row.dd).toFixed(2) } }], `Paid. ${b.name} is now about ${money(debt.bal - row.dd)}`);
-  }
-  act([txOp(row)], `${b.name} paid`);
+  const m = debt && inMain(debt), row = { id: uid(), d: d > today() ? today() : d, n: b.name, a: +(debt ? Math.min(m.min, m.bal) : b.amount), io: 'out', c: debt ? 'debt' : b.cat, ref }, more = payOps(row);
+  act([txOp(row), ...more], debt ? `Paid. ${b.name} is now about ${money(debt.bal - row.dd, { cur: debtCur(debt) })}` : `${b.name} paid and added to spending`);
+}
+/* Spending that is really a bill: same name, about the same amount, near the day it was due */
+const plain = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function billFor(row, used = new Set()) {
+  if (row.io === 'in' || row.ref) return null; const n = plain(row.n), m = mk(row.d);
+  return [addM(m, -1), m, addM(m, 1)].flatMap(dues).filter(o => {
+    if (o.pay || used.has(o.ref)) return false; const k = plain(o.b.name), same = n === k, inside = k.length > 3 && ` ${n} `.includes(` ${k} `) || n.length > 3 && ` ${k} `.includes(` ${n} `);
+    return (same || inside) && Math.abs(row.a - o.amount) <= Math.max(1, o.amount * (same ? .4 : .15)) && Math.abs(gap(o.d, row.d)) <= ({ week: 3, two: 6 }[o.b.every] || 14);
+  }).sort((x, y) => Math.abs(gap(x.d, row.d)) - Math.abs(gap(y.d, row.d)))[0] || null;
 }
 
 /* Debt payoff. strat: snow (smallest first), aval (highest rate first), hyb (one quick win, then highest rate), min (minimums only) */
 function payoff(debts, extra, strat) {
-  const L = debts.filter(d => d.bal > 0).map(d => ({ id: d.id, name: d.name, b: +d.bal, r: d.rate / 1200, m: +d.min || 0 }));
+  const L = debts.filter(d => d.bal > 0).map(d => ({ id: d.id, name: d.name, b: +d.bal, r: (+d.rate || 0) / 1200, m: +d.min || 0 }));
   const budget = sum(L, x => x.m) + (strat === 'min' ? 0 : extra), line = [sum(L, x => x.b)], cleared = [];
   const quick = [...L].sort((a, b) => a.b - b.b)[0]; let interest = 0, first = {}, t = 0;
   while (sum(L, x => x.b) > .005 && t < 600) {

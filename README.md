@@ -2,7 +2,7 @@
 
 A calm place for a household's bills, spending, debts, income and ideas.
 
-Bills, spending, debts, income and balances stay in the browser on that device. They are never sent anywhere. Clearing the browser's data removes it, so download a backup from Settings (tap the paint mark, top left) now and then.
+Bills, spending, debts, income and balances stay in the browser on that device. They are never sent anywhere. When a debt is in another currency, the page looks up the day's exchange rates from open.er-api.com; that request carries no numbers from the tracker, and a rate typed by hand always wins. Clearing the browser's data removes it, so download a backup from Settings (tap the paint mark, top left) now and then.
 
 Plain HTML, CSS and JavaScript. No build step.
 
